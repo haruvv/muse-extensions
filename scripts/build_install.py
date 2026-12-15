@@ -57,6 +57,9 @@ AFTER = {
         "SKILL.md の「更新の手順」を1回実行して、Space「ランチャー」を作ってください。",
         "毎日 7:00（Asia/Tokyo）に更新する定期タスクを登録してください。",
     ],
+    "muse-hub": [
+        "SKILL.md の「導入時」の手順を実行してください。muse-hub のURLは私が次のメッセージで伝えます。",
+    ],
 }
 
 FENCE = "~~~~"  # SKILL.md contains ``` blocks, so use a different fence.
