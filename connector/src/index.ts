@@ -4,6 +4,18 @@ import { addNote, deleteNote, listNotes } from "./notes";
 import { fetchForecast } from "./weather";
 import { fetchHolidays, holidaysBetween, longWeekends, nextHoliday } from "./holidays";
 import { buildBriefing } from "./briefing";
+import { openapi } from "./openapi";
+import { DASHBOARD_HTML, ICON_SVG, MANIFEST } from "./dashboard";
+
+const PAGE_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  // ダッシュボードは自分自身の API だけを呼ぶ。外部のスクリプトや画像は読み込まない。
+  "content-security-policy":
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "cache-control": "no-store",
+};
 
 type Handler = (req: Request, env: Env, url: URL, params: Record<string, string>) => Promise<Response> | Response;
 interface Route {
@@ -19,6 +31,15 @@ function route(method: string, path: string, handler: Handler) {
   const pattern = new RegExp("^" + path.replace(/:(\w+)/g, (_, k) => (keys.push(k), "([^/]+)")) + "$");
   routes.push({ method, pattern, keys, handler });
 }
+
+route("GET", "/", () => new Response(DASHBOARD_HTML, { headers: PAGE_HEADERS }));
+route("GET", "/manifest.webmanifest", () =>
+  new Response(JSON.stringify(MANIFEST), { headers: { "content-type": "application/manifest+json" } }),
+);
+route("GET", "/icon.svg", () =>
+  new Response(ICON_SVG, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } }),
+);
+route("GET", "/openapi.json", (_req, _env, url) => json(openapi(url.origin)));
 
 route("GET", "/api/state", async (req, env) => {
   authorize(req, env, "read");
