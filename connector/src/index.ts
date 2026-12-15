@@ -1,6 +1,9 @@
 import { authorize, Env, errorResponse, HttpError, json, readJson } from "./http";
-import { getState, patchState } from "./state";
+import { getState, jstDate, patchState } from "./state";
 import { addNote, deleteNote, listNotes } from "./notes";
+import { fetchForecast } from "./weather";
+import { fetchHolidays, holidaysBetween, longWeekends, nextHoliday } from "./holidays";
+import { buildBriefing } from "./briefing";
 
 type Handler = (req: Request, env: Env, url: URL, params: Record<string, string>) => Promise<Response> | Response;
 interface Route {
@@ -46,6 +49,38 @@ route("DELETE", "/api/notes/:id", async (req, env, _url, p) => {
   authorize(req, env, "write");
   if (!(await deleteNote(env.HUB, p.id))) throw new HttpError(404, "note not found");
   return new Response(null, { status: 204 });
+});
+
+route("GET", "/api/weather", async (req, env, url) => {
+  authorize(req, env, "read");
+  const office = url.searchParams.get("office") ?? env.DEFAULT_OFFICE ?? "130000";
+  return json(await fetchForecast(office, url.searchParams.get("area") ?? undefined));
+});
+
+route("GET", "/api/holidays", async (req, env, url) => {
+  authorize(req, env, "read");
+  const today = jstDate(new Date());
+  const from = url.searchParams.get("from") ?? today;
+  const to = url.searchParams.get("to") ?? `${+today.slice(0, 4) + 1}${today.slice(4)}`;
+  const all = await fetchHolidays();
+  return json({
+    holidays: holidaysBetween(all, from, to),
+    long_weekends: longWeekends(all, from, to),
+    next: nextHoliday(all, today),
+  });
+});
+
+route("GET", "/api/briefing", async (req, env, url) => {
+  authorize(req, env, "read");
+  const today = jstDate(new Date());
+  const office = url.searchParams.get("office") ?? env.DEFAULT_OFFICE ?? "130000";
+  // 天気や祝日が取れなくても、残りの情報だけで返す。
+  const [forecast, all, state] = await Promise.all([
+    fetchForecast(office, url.searchParams.get("area") ?? undefined).catch(() => null),
+    fetchHolidays().catch(() => null),
+    getState(env.HUB),
+  ]);
+  return json(buildBriefing(today, forecast, all ? nextHoliday(all, today) : null, state));
 });
 
 export async function handle(req: Request, env: Env): Promise<Response> {

@@ -106,3 +106,25 @@ describe("routing", () => {
     expect((await handle(req("PUT", "/api/state", { token: "write-token" }), env)).status).toBe(405);
   });
 });
+
+describe("data routes", () => {
+  it("briefing still answers when upstream sources fail", async () => {
+    const env = makeEnv();
+    await handle(req("PATCH", "/api/state", { token: "write-token", body: { open_items: [{ text: "x", waiting_on: "user" }] } }), env);
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("", { status: 503 })) as typeof fetch;
+    try {
+      const res = await handle(req("GET", "/api/briefing", { token: "read-token" }), env);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { lines: string[] }).lines).toEqual(["天気：取得できず", "あなたの番：x"]);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+
+  it("weather and holidays need a token", async () => {
+    const env = makeEnv();
+    expect((await handle(req("GET", "/api/weather"), env)).status).toBe(401);
+    expect((await handle(req("GET", "/api/holidays"), env)).status).toBe(401);
+  });
+});
