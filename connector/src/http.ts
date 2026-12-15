@@ -1,7 +1,9 @@
+import { getStoredAuth, hasSecretTokens, sha256 } from "./tokens";
+
 export interface Env {
   HUB: KVNamespace;
-  HUB_TOKEN: string;
-  VIEW_TOKEN: string;
+  HUB_TOKEN?: string;
+  VIEW_TOKEN?: string;
   DEFAULT_OFFICE?: string;
 }
 
@@ -37,19 +39,30 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 /**
- * HUB_TOKEN can read and write; VIEW_TOKEN can only read.
- * Throws 401 when the token is missing or wrong, 403 when a read token tries to write.
+ * The write token can read and write; the view token can only read.
+ * Tokens come from wrangler secrets when set, otherwise from the hashes /setup stored in KV.
+ * Throws 401 when the token is missing or wrong, 403 when a read token tries to write,
+ * 503 when muse-hub has not been set up yet.
  */
-export function authorize(req: Request, env: Env, need: Role): Role {
+export async function authorize(req: Request, env: Env, need: Role): Promise<Role> {
   const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "");
   const token = m?.[1]?.trim();
   if (!token) throw new HttpError(401, "missing bearer token");
-  if (env.HUB_TOKEN && safeEqual(token, env.HUB_TOKEN)) return "write";
-  if (env.VIEW_TOKEN && safeEqual(token, env.VIEW_TOKEN)) {
-    if (need === "write") throw new HttpError(403, "read-only token");
-    return "read";
+
+  let role: Role | null = null;
+  if (hasSecretTokens(env)) {
+    if (safeEqual(token, env.HUB_TOKEN!)) role = "write";
+    else if (safeEqual(token, env.VIEW_TOKEN!)) role = "read";
+  } else {
+    const auth = await getStoredAuth(env.HUB);
+    if (!auth) throw new HttpError(503, "not set up yet: open /setup");
+    const hash = await sha256(token);
+    if (safeEqual(hash, auth.write_hash)) role = "write";
+    else if (safeEqual(hash, auth.read_hash)) role = "read";
   }
-  throw new HttpError(401, "invalid token");
+  if (!role) throw new HttpError(401, "invalid token");
+  if (role === "read" && need === "write") throw new HttpError(403, "read-only token");
+  return role;
 }
 
 export async function readJson<T>(req: Request, maxBytes = 64 * 1024): Promise<T> {

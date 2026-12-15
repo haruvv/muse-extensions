@@ -1,11 +1,12 @@
 import { authorize, Env, errorResponse, HttpError, json, readJson } from "./http";
-import { getState, jstDate, patchState } from "./state";
+import { getState, jstDate, patchState, toJst } from "./state";
 import { addNote, deleteNote, listNotes } from "./notes";
 import { fetchForecast } from "./weather";
 import { fetchHolidays, holidaysBetween, longWeekends, nextHoliday } from "./holidays";
 import { buildBriefing } from "./briefing";
 import { openapi } from "./openapi";
 import { DASHBOARD_HTML, ICON_SVG, MANIFEST } from "./dashboard";
+import { getStoredAuth, hasSecretTokens, SETUP_DONE_HTML, SETUP_HTML, setupTokens } from "./tokens";
 
 const PAGE_HEADERS = {
   "content-type": "text/html; charset=utf-8",
@@ -32,7 +33,25 @@ function route(method: string, path: string, handler: Handler) {
   routes.push({ method, pattern, keys, handler });
 }
 
-route("GET", "/", () => new Response(DASHBOARD_HTML, { headers: PAGE_HEADERS }));
+async function isSetUp(env: Env): Promise<boolean> {
+  return hasSecretTokens(env) || !!(await getStoredAuth(env.HUB));
+}
+
+route("GET", "/", async (_req, env) => {
+  if (!(await isSetUp(env))) return new Response(null, { status: 302, headers: { location: "/setup" } });
+  return new Response(DASHBOARD_HTML, { headers: PAGE_HEADERS });
+});
+
+route("GET", "/setup", async (_req, env) =>
+  new Response((await isSetUp(env)) ? SETUP_DONE_HTML : SETUP_HTML, { headers: PAGE_HEADERS }),
+);
+
+route("POST", "/setup", async (req, env) => {
+  // 他のサイトのページから発行させられないよう、同じオリジンからの送信だけを受け付ける
+  const origin = req.headers.get("origin");
+  if (origin && origin !== new URL(req.url).origin) throw new HttpError(403, "cross-origin setup is not allowed");
+  return json(await setupTokens(env.HUB, env, toJst(new Date())), { status: 201 });
+});
 route("GET", "/manifest.webmanifest", () =>
   new Response(JSON.stringify(MANIFEST), { headers: { "content-type": "application/manifest+json" } }),
 );
@@ -42,17 +61,17 @@ route("GET", "/icon.svg", () =>
 route("GET", "/openapi.json", (_req, _env, url) => json(openapi(url.origin)));
 
 route("GET", "/api/state", async (req, env) => {
-  authorize(req, env, "read");
+  await authorize(req, env, "read");
   return json(await getState(env.HUB));
 });
 
 route("PATCH", "/api/state", async (req, env) => {
-  authorize(req, env, "write");
+  await authorize(req, env, "write");
   return json(await patchState(env.HUB, await readJson(req), new Date()));
 });
 
 route("GET", "/api/notes", async (req, env, url) => {
-  authorize(req, env, "read");
+  await authorize(req, env, "read");
   const limit = Number(url.searchParams.get("limit") ?? 20) || 20;
   const tag = url.searchParams.get("tag") ?? undefined;
   return json({ notes: await listNotes(env.HUB, { limit, tag }) });
@@ -61,25 +80,25 @@ route("GET", "/api/notes", async (req, env, url) => {
 route("POST", "/api/notes", async (req, env) => {
   // The dashboard uses the read-only token, but adding a note from the phone is the point of it,
   // so notes accept either token. They never trigger anything on their own.
-  const role = authorize(req, env, "read");
+  const role = await authorize(req, env, "read");
   const note = await addNote(env.HUB, await readJson(req), role === "write" ? "muse" : "dashboard", new Date());
   return json(note, { status: 201 });
 });
 
 route("DELETE", "/api/notes/:id", async (req, env, _url, p) => {
-  authorize(req, env, "write");
+  await authorize(req, env, "write");
   if (!(await deleteNote(env.HUB, p.id))) throw new HttpError(404, "note not found");
   return new Response(null, { status: 204 });
 });
 
 route("GET", "/api/weather", async (req, env, url) => {
-  authorize(req, env, "read");
+  await authorize(req, env, "read");
   const office = url.searchParams.get("office") ?? env.DEFAULT_OFFICE ?? "130000";
   return json(await fetchForecast(office, url.searchParams.get("area") ?? undefined));
 });
 
 route("GET", "/api/holidays", async (req, env, url) => {
-  authorize(req, env, "read");
+  await authorize(req, env, "read");
   const today = jstDate(new Date());
   const from = url.searchParams.get("from") ?? today;
   const to = url.searchParams.get("to") ?? `${+today.slice(0, 4) + 1}${today.slice(4)}`;
@@ -92,7 +111,7 @@ route("GET", "/api/holidays", async (req, env, url) => {
 });
 
 route("GET", "/api/briefing", async (req, env, url) => {
-  authorize(req, env, "read");
+  await authorize(req, env, "read");
   const today = jstDate(new Date());
   const office = url.searchParams.get("office") ?? env.DEFAULT_OFFICE ?? "130000";
   // 天気や祝日が取れなくても、残りの情報だけで返す。
