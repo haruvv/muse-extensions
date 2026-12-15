@@ -31,6 +31,25 @@ AFTER = {
         "SKILL.md の「初回の導入」の手順をそのまま実行してください。",
         "確認できたこと・できなかったことを、1行ずつ教えてください。",
     ],
+    "muse-quickchat": [
+        "試しに「？ 今日は何の日？」と送ったときの動きを、実行せずに説明してください。",
+    ],
+    "muse-saver": [
+        "`~/workspace/home/usage.jsonl` を空で作ってください。",
+        "これ以降、毎回のタスクの終わりに1行ずつ記録してください。",
+    ],
+    "muse-approval-diet": [
+        "`~/workspace/home/approvals.jsonl` を空で作ってください。",
+        "これ以降、承認を求めるたびに1行ずつ記録してください。",
+    ],
+    "muse-lifeline": [
+        "SKILL.md の「導入時」の手順を実行してください。",
+        "毎月1日 9:00（Asia/Tokyo）に点検する定期タスクを登録してください。",
+    ],
+    "muse-cleanup": [
+        "毎月最終日曜 20:00（Asia/Tokyo）に実行する定期タスクを登録してください。",
+        "試しに今すぐ一度、候補を探すところまで実行してください（片付けはしない）。",
+    ],
 }
 
 FENCE = "~~~~"  # SKILL.md contains ``` blocks, so use a different fence.
