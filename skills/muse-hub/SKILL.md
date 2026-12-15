@@ -17,7 +17,7 @@ muse-hub はこのリポジトリの `connector/` にある、自分専用の AP
 
 ## 導入時
 
-1. ユーザーに、muse-hub のURLと HUB_TOKEN を用意してもらう（デプロイ手順は `connector/README.md`）。
+1. ユーザーに muse-hub のURLを教えてもらう（デプロイ手順は `connector/README.md`）。HUB_TOKEN は `/setup` で発行済みのもの。
 2. 「muse-hub のカスタムコネクタを作って。API の仕様は <URL>/openapi.json」と同じ手順でカスタムコネクタを作る。認証は Bearer で、トークンはセキュアな保管庫に入れてもらう（チャットに貼らせない）。許可するホストは muse-hub のホストだけにする。
 3. `getState` を呼んで、つながることを確かめる。
 4. `~/workspace/home/state.json` の今の中身を、知っているキーごとに `patchState` で送る。
