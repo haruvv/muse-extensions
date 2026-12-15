@@ -5,20 +5,27 @@ on:
   pull_request:
 
 jobs:
-  check:
+  skills:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check skills, Space and install prompts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check skills, Spaces and install prompts
         run: python3 scripts/check.py
       - name: Check Space script syntax
         run: |
           python3 - <<'PY'
           import re, pathlib
-          html = pathlib.Path("skills/muse-home/index.html").read_text()
-          pathlib.Path("/tmp/space.js").write_text(re.findall(r"<script>(.*?)</script>", html, re.S)[0])
+          for page in pathlib.Path("skills").glob("*/index.html"):
+              html = page.read_text()
+              for i, js in enumerate(re.findall(r"<script(?: id=\"logic\")?>(.*?)</script>", html, re.S)):
+                  pathlib.Path(f"/tmp/{page.parent.name}-{i}.js").write_text(js)
           PY
-          node --check /tmp/space.js
+          for f in /tmp/*.js; do node --check "$f"; done
+      - name: Unit tests for Space logic
+        run: node --test tests/*.test.mjs

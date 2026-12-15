@@ -38,23 +38,34 @@ def check_skills() -> None:
             errors.append(f"{skill}: description が長すぎます")
 
 
-def check_space() -> None:
-    page = ROOT / "skills/muse-home/index.html"
-    html = page.read_text(encoding="utf-8")
-    m = re.search(r'<script id="state" type="application/json">(.*?)</script>', html, re.S)
-    if not m:
-        errors.append(f"{page}: state ブロックがありません")
-        return
-    try:
-        state = json.loads(m.group(1))
-    except json.JSONDecodeError as e:
-        errors.append(f"{page}: state が JSON として読めません ({e})")
-        return
-    for key in ["updated_at", "commands", "open_items", "side_chats", "scheduled", "decisions_recent"]:
-        if key not in state:
-            errors.append(f"{page}: state に {key} がありません")
-    if re.search(r'<(script|link|img)[^>]+(src|href)="https?://', html):
-        errors.append(f"{page}: 外部リソースを読み込んでいます")
+HOME_KEYS = ["updated_at", "commands", "open_items", "side_chats", "scheduled", "decisions_recent"]
+
+
+def check_spaces() -> None:
+    pages = sorted((ROOT / "skills").glob("*/index.html"))
+    if not pages:
+        errors.append("Space が1つもありません")
+    for page in pages:
+        html = page.read_text(encoding="utf-8")
+        m = re.search(r'<script id="state" type="application/json">(.*?)</script>', html, re.S)
+        if not m:
+            errors.append(f"{page}: state ブロックがありません")
+            continue
+        try:
+            state = json.loads(m.group(1))
+        except json.JSONDecodeError as e:
+            errors.append(f"{page}: state が JSON として読めません ({e})")
+            continue
+        if "updated_at" not in state:
+            errors.append(f"{page}: state に updated_at がありません")
+        if page.parent.name == "muse-home":
+            for key in HOME_KEYS:
+                if key not in state:
+                    errors.append(f"{page}: state に {key} がありません")
+        if re.search(r'<(script|link|img|iframe)[^>]+(src|href)="(https?:)?//', html):
+            errors.append(f"{page}: 外部リソースを読み込んでいます")
+        if not (page.parent / "SKILL.md").is_file():
+            errors.append(f"{page}: 同じフォルダに SKILL.md がありません")
 
 
 def check_install_fresh() -> None:
@@ -67,7 +78,7 @@ def check_install_fresh() -> None:
 
 def main() -> int:
     check_skills()
-    check_space()
+    check_spaces()
     check_install_fresh()
     for e in errors:
         print(f"NG  {e}")

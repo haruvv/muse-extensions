@@ -50,6 +50,13 @@ AFTER = {
         "毎月最終日曜 20:00（Asia/Tokyo）に実行する定期タスクを登録してください。",
         "試しに今すぐ一度、候補を探すところまで実行してください（片付けはしない）。",
     ],
+    "muse-meter": [
+        "SKILL.md の「導入時」の手順を実行してください。",
+    ],
+    "muse-launcher": [
+        "SKILL.md の「更新の手順」を1回実行して、Space「ランチャー」を作ってください。",
+        "毎日 7:00（Asia/Tokyo）に更新する定期タスクを登録してください。",
+    ],
 }
 
 FENCE = "~~~~"  # SKILL.md contains ``` blocks, so use a different fence.
