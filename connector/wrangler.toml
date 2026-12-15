@@ -2,15 +2,13 @@ name = "muse-hub"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
-# npx wrangler kv namespace create HUB で作った id に置き換える
+# id を書かなくても、初回のデプロイで KV が自動で作られて紐づく（wrangler 4.45 以降の自動プロビジョニング）
 [[kv_namespaces]]
 binding = "HUB"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
 [vars]
 # 気象庁の府県予報区コード（130000 = 東京都）。/api/weather?office= で上書きできる
 DEFAULT_OFFICE = "130000"
 
-# 秘密の値は wrangler secret put で入れる（このファイルには書かない）
-#   HUB_TOKEN  : Muse が使う読み書き用のトークン
-#   VIEW_TOKEN : ダッシュボードで使う読み取り専用のトークン
+# トークンはデプロイ後に /setup を開くと発行される（ハッシュだけを KV に保存）。
+# Mac から入れたい場合は wrangler secret put HUB_TOKEN / VIEW_TOKEN でもよく、そのときは secret が優先される。
